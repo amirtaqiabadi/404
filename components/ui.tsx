@@ -140,3 +140,8 @@ export function requestText(parts: {
   }
   return lines.join('\n');
 }
+
+/** The status is the response's own status. The request text is only for display. */
+export function attachResponse(request: string, status: number, responseText: string) {
+  return { status, text: `${request}\n\n${status}\n${responseText}` };
+}

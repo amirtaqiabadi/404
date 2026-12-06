@@ -53,12 +53,16 @@ export function useSession() {
   const refresh = () => setSession(readSession());
   useEffect(() => {
     refresh();
-    const onReset = () => refresh();
+    const onSession = () => refresh();
+    const onReset = () => {
+      clearSession();
+      setSession(null);
+    };
     window.addEventListener('lab-reset', onReset);
-    window.addEventListener('lab-session', onReset);
+    window.addEventListener('lab-session', onSession);
     return () => {
       window.removeEventListener('lab-reset', onReset);
-      window.removeEventListener('lab-session', onReset);
+      window.removeEventListener('lab-session', onSession);
     };
   }, []);
   return { session, refresh };

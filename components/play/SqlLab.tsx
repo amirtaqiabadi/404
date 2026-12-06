@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/browser';
+import { clearSession } from '../session';
 import { Bench, DataTable, Dump, StatusPill } from '../ui';
 
 const EXERCISES = [
@@ -70,6 +71,7 @@ export function SqlLab() {
 
   async function reset() {
     const res = await api('/api/lab/reset', { method: 'POST' });
+    clearSession();
     window.dispatchEvent(new Event('lab-reset'));
     setStatus(res.status);
     setText(res.text);

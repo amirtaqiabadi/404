@@ -3,20 +3,27 @@
 import { useState } from 'react';
 import { api } from '@/lib/browser';
 import { announceSession, authHeaders, loginDemo, useSession } from '../session';
-import { Bench, Dump, StatusPill, requestText, useTable } from '../ui';
+import { Bench, Dump, StatusPill, attachResponse, requestText, useTable } from '../ui';
 
 type Product = { id?: number; name?: string; title?: string; price?: number; price_unit?: string; subtitle?: string };
 
-function oldClient(product: Product | undefined) {
+function unitWord(code: string | undefined) {
+  if (code === 'rial') return 'ریال';
+  if (code === 'toman') return 'تومان';
+  return 'واحد نامشخص';
+}
+
+export function oldClient(product: Product | undefined) {
   if (!product) return 'پاسخی نبود';
   const name = product.name ?? 'بدون نام';
   return `${name} — ${product.price ?? '؟'} تومان`;
 }
 
-function newClient(product: Product | undefined) {
+/** v1 puts `price_unit` on the envelope. v2 puts it on the product. Read whichever this response actually has. */
+export function newClient(product: Product | undefined, envelopeUnit?: string) {
   if (!product) return 'پاسخی نبود';
   const title = product.title || product.name || 'بدون نام';
-  const unit = product.price_unit === 'rial' ? 'ریال' : product.price_unit === 'toman' ? 'تومان' : 'واحد نامشخص';
+  const unit = unitWord(product.price_unit || envelopeUnit);
   const extra = product.subtitle ? ` (${product.subtitle})` : '';
   return `${title}${extra} — ${product.price ?? '؟'} ${unit}`;
 }
@@ -26,6 +33,13 @@ export function VersionPlay() {
   const table = useTable('cart_items');
   const [lines, setLines] = useState<string[]>([]);
   const [raw, setRaw] = useState('');
+  const [status, setStatus] = useState<number | null>(null);
+
+  function showExchange(request: string, res: { status: number; text: string }) {
+    const exchange = attachResponse(request, res.status, res.text);
+    setStatus(exchange.status);
+    setRaw(exchange.text);
+  }
 
   async function enter() {
     await loginDemo('09121234567');
@@ -35,11 +49,12 @@ export function VersionPlay() {
 
   async function read(url: string) {
     const res = await api(url);
-    const product = (res.json as { product?: Product } | null)?.product;
-    setRaw(`${requestText({ method: 'GET', url })}\n\n${res.status}\n${res.text}`);
+    const body = res.json as { product?: Product; price_unit?: string } | null;
+    const product = body?.product;
+    showExchange(requestText({ method: 'GET', url }), res);
     setLines([
       `کلاینت قدیمی: ${oldClient(product)}`,
-      `کلاینت جدید: ${newClient(product)}`,
+      `کلاینت جدید: ${newClient(product, body?.price_unit)}`,
       product?.subtitle ? 'فیلد اختیاری subtitle هست و کلاینت قدیمی می‌تواند نادیده‌اش بگیرد.' : 'این پاسخ subtitle ندارد؛ نبودنش برای کلاینت قدیمی مشکلی نیست.',
       product?.name ? 'فیلد name هنوز هست.' : 'فیلد name نیست؛ کلاینت قدیمی نام را از دست می‌دهد.',
     ]);
@@ -56,7 +71,15 @@ export function VersionPlay() {
       body: JSON.stringify(body),
     });
     await table.load();
-    setRaw(`${requestText({ method: 'POST', url, headers: authHeaders(session.token, { 'Content-Type': 'application/json' }), body })}\n\n${res.status}\n${res.text}`);
+    showExchange(
+      requestText({
+        method: 'POST',
+        url,
+        headers: authHeaders(session.token, { 'Content-Type': 'application/json' }),
+        body,
+      }),
+      res,
+    );
     setLines([
       `وضعیت ${res.status}`,
       `تعداد ردیف‌های دیده‌شدهٔ cart_items قبل از این کلیک: ${before}. جدول را پایین ببینید.`,
@@ -79,10 +102,11 @@ export function VersionPlay() {
       ))}
       {raw ? (
         <>
-          <p>
-            {raw.includes('\n\n2') || raw.includes('\n\n4') || raw.includes('\n\n5') ? null : null}
-            <StatusPill status={Number(raw.split('\n\n')[1]?.split('\n')[0] || 0)} />
-          </p>
+          {status !== null ? (
+            <p>
+              وضعیت <StatusPill status={status} />
+            </p>
+          ) : null}
           <Dump text={raw} />
         </>
       ) : null}
