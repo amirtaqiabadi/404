@@ -1,21 +1,24 @@
 {
-  "name": "game404",
+  "name": "api-database-lab",
   "version": "1.0.0",
-  "description": "404 — a Pac-Man-style pathfinding race game, packaged for Android & iOS with Capacitor.",
   "private": true,
+  "description": "آزمایشگاه API و دیتابیس — دورهٔ تعاملی برای فهمیدن کلاینت، API و SQL",
   "scripts": {
-    "sync": "cap sync",
-    "open:android": "cap open android",
-    "open:ios": "cap open ios",
-    "build:android": "cap sync android && cd android && ./gradlew assembleDebug",
-    "build:android:release": "cap sync android && cd android && ./gradlew assembleRelease"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
   },
   "dependencies": {
-    "@capacitor/android": "^6.2.0",
-    "@capacitor/core": "^6.2.0",
-    "@capacitor/ios": "^6.2.0"
+    "next": "^15.5.6",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "sql.js": "^1.12.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.2.0"
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "@types/sql.js": "^1.4.9",
+    "typescript": "^5.7.2"
   }
 }
