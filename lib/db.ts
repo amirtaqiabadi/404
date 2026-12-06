@@ -3,7 +3,10 @@ import path from 'node:path';
 import initSqlJs, { type Database, type SqlValue } from 'sql.js';
 import { seed } from './seed';
 
-const globalForDb = globalThis as unknown as { labDb?: Database };
+const globalForDb = globalThis as unknown as {
+  labDb?: Database;
+  labDbPromise?: Promise<Database>;
+};
 
 export type SqlParam = SqlValue;
 export type Row = Record<string, SqlValue>;
@@ -19,14 +22,34 @@ async function createDb(): Promise<Database> {
   return db;
 }
 
-export async function getDb(): Promise<Database> {
-  if (!globalForDb.labDb) globalForDb.labDb = await createDb();
-  return globalForDb.labDb;
+export function getDb(): Promise<Database> {
+  if (globalForDb.labDbPromise) return globalForDb.labDbPromise;
+  const promise = createDb()
+    .then((db) => {
+      if (globalForDb.labDbPromise === promise) globalForDb.labDb = db;
+      return db;
+    })
+    .catch((error: unknown) => {
+      if (globalForDb.labDbPromise === promise) globalForDb.labDbPromise = undefined;
+      throw error;
+    });
+  globalForDb.labDbPromise = promise;
+  return promise;
 }
 
 export async function resetDb(): Promise<void> {
-  globalForDb.labDb?.close();
-  globalForDb.labDb = await createDb();
+  const previous = globalForDb.labDbPromise;
+  globalForDb.labDb = undefined;
+  globalForDb.labDbPromise = undefined;
+  if (previous) {
+    try {
+      const db = await previous;
+      db.close();
+    } catch {
+      /* a failed init left nothing to close */
+    }
+  }
+  await getDb();
 }
 
 export function all(db: Database, sql: string, params: SqlParam[] = []): Row[] {

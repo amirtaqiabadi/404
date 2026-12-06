@@ -21,10 +21,63 @@ const BLOCKED_HEADS = new Set([
   'reindex',
 ]);
 
-function stripCommentsAndStrings(sql: string) {
-  const noBlock = sql.replace(/\/\*[\s\S]*?\*\//g, ' ');
-  const noLine = noBlock.replace(/--[^\n]*/g, ' ');
-  return noLine.replace(/'(?:[^']|'')*'/g, "''").replace(/"(?:[^"]|"")*"/g, '""');
+/** Comments outside quotes are removed. Quoted text, including `--` and `/*`, is copied unchanged. */
+function scanSql(input: string): { executable: string; visible: string } {
+  let executable = '';
+  let visible = '';
+  const length = input.length;
+  let i = 0;
+
+  while (i < length) {
+    const char = input[i];
+    const next = input[i + 1];
+
+    if (char === "'" || char === '"' || char === '`') {
+      const quote = char;
+      let literal = quote;
+      i += 1;
+      while (i < length) {
+        if (input[i] === quote) {
+          if (input[i + 1] === quote) {
+            literal += quote + quote;
+            i += 2;
+            continue;
+          }
+          literal += quote;
+          i += 1;
+          break;
+        }
+        literal += input[i];
+        i += 1;
+      }
+      executable += literal;
+      visible += quote === "'" ? "''" : literal;
+      continue;
+    }
+
+    if (char === '-' && next === '-') {
+      i += 2;
+      while (i < length && input[i] !== '\n') i += 1;
+      executable += ' ';
+      visible += ' ';
+      continue;
+    }
+
+    if (char === '/' && next === '*') {
+      i += 2;
+      while (i < length && !(input[i] === '*' && input[i + 1] === '/')) i += 1;
+      if (i < length) i += 2;
+      executable += ' ';
+      visible += ' ';
+      continue;
+    }
+
+    executable += char;
+    visible += char;
+    i += 1;
+  }
+
+  return { executable, visible };
 }
 
 export function validateStudentSql(
@@ -36,11 +89,10 @@ export function validateStudentSql(
     return { ok: false, error: 'دستور از حد این آزمایشگاه طولانی‌تر است.' };
   }
 
-  let sql = trimmed.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ').trim();
-  sql = sql.replace(/;+\s*$/g, '').trim();
+  const scanned = scanSql(trimmed);
+  const sql = scanned.executable.replace(/;+\s*$/g, '').trim();
+  const visible = scanned.visible.replace(/;+\s*$/g, '').trim();
   if (!sql) return { ok: false, error: 'دستوری نوشته نشده است.' };
-
-  const visible = stripCommentsAndStrings(sql);
   if (visible.includes(';')) {
     return { ok: false, error: 'فقط یک دستور مجاز است. چند دستور را پشت سر هم نفرستید.' };
   }
